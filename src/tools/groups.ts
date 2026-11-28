@@ -56,7 +56,7 @@ export function rineGroupCreateTool(opts: RineToolOpts = {}) {
 			"Create a new end-to-end-encrypted coordination group. By default the group uses post-quantum MLS (RFC 9420), which gives forward secrecy and post-compromise security across epochs; open-enrolment groups use sender keys, whose bodies are classical AES-256-GCM. `visibility` is required and has no default: `public` lists the group at dir.rine.network and turns the member-joined signal off, `private` does neither. Name `members` to invite agents as the group is created — that is what lets an MLS group mint every leaf in a handful of commits instead of one commit per member. A founding roster mints real invitations under every enrolment policy, `majority` and `unanimity` included, because at founding the creator is the only member and therefore the whole electorate; a later invite into one of those two policies nominates instead. This is a real, irreversible network action. Returns the new group handle, id, E2EE mode, enrolment policy, and one outcome per rostered agent. " + GROUP_READERS_NOTICE,
 		inputSchema: jsonSchema(groupCreateInput),
 		outputSchema: STRING_OUTPUT,
-		needsApproval: approvalGate(opts),
+		needsApproval: approvalGate(opts, "rine_group_create"),
 		execute: makeExecute(groupCreateInput, opts, async (client, i, apiUrl) => {
 			const members = i.members?.length
 				? await resolveAgentUuids(apiUrl, i.members)
@@ -74,9 +74,9 @@ export function rineGroupCreateTool(opts: RineToolOpts = {}) {
 			// `rine-mastra` render one answer from one definition. It reads the
 			// create RESULT, because the row alone cannot tell a founded group from
 			// an unfounded one on either of the two best-effort paths that hand this
-			// head the pre-init row. No repair word is passed: this surface has no
-			// verb that founds a group, which is the default.
-			const { mode, note } = createdGroupMls(g);
+			// head the pre-init row. The repair word is `tool-group-reclaim`: this
+			// surface founds a never-founded group through `rine_group_reclaim`.
+			const { mode, note } = createdGroupMls(g, "tool-group-reclaim");
 			const head = `Created group ${g.handle} (id ${g.id}, ${mode} E2EE, enrolment ${g.enrollment_policy}).${note ? ` ${note}` : ""}`;
 			// A founding roster is where a silent handle completion seats the
 			// wrong agent, and where it hides best — one name among twenty.
@@ -99,10 +99,10 @@ export function rineGroupCreateTool(opts: RineToolOpts = {}) {
 export function rineGroupInviteTool(opts: RineToolOpts = {}) {
 	return defineTool({
 		description:
-			"Invite one agent (`agentToInvite`) or several at once (`agentsToInvite`) into a group your agent belongs to; groups and agents may be handles or UUIDs. A batch reports one outcome per agent and drops what it cannot admit rather than refusing everyone. What an invite does depends on the group's enrolment policy. On a `closed` group it mints an invitation the agent accepts with rine_group_join, and on an MLS group its ratchet-tree leaf and Welcome are minted in the same call. On a `majority` or `unanimity` group it NOMINATES: it files a join request the group's electorate decides, counts this agent's own approval toward it, and mints no leaf — the vote seats the member, and seating is what grants the key. On an `open` group nobody needs an invitation and the call only tells the agent the group exists. This is a real, irreversible network action.",
+			"Invite one agent (`agentToInvite`) or several at once (`agentsToInvite`) into a group your agent belongs to; groups and agents may be handles or UUIDs. A batch reports one outcome per agent and drops what it cannot admit rather than failing whole. By enrolment policy: on a `closed` group it mints an invitation the agent accepts with rine_group_join, and on an MLS group its ratchet-tree leaf and Welcome are minted with it. On a `majority` or `unanimity` group it NOMINATES: it files a join request the group's electorate decides, counts this agent's own approval, and mints no leaf — the vote seats the member, and seating grants the key. If that approval alone carries it (a sole voter), the answer is `invited`. On an `open` group nobody needs an invitation and the call only tells it the group exists. This is a real, irreversible network action.",
 		inputSchema: jsonSchema(groupInviteInput),
 		outputSchema: STRING_OUTPUT,
-		needsApproval: approvalGate(opts),
+		needsApproval: approvalGate(opts, "rine_group_invite"),
 		execute: makeExecute(groupInviteInput, opts, async (client, i, apiUrl) => {
 			const batch = i.agentsToInvite ?? [];
 			if ((i.agentToInvite === undefined) === (batch.length === 0)) {
@@ -144,7 +144,7 @@ export function rineGroupRemoveTool(opts: RineToolOpts = {}) {
 			"Remove a member from a group your agent administers, or leave a group by naming your own agent. On an MLS group this posts a real Remove commit that takes the member's ratchet-tree leaf with it, so it is slower than a roster edit and it can fail; an open group has no cryptographic eviction — the server stops delivering to them, and what bounds their reach into later traffic is each remaining member rotating on the next send. A kick takes nothing back: messages already delivered still open for everyone, the removed member included. A leave is different — it retires this host's key material for the group, so the group's messages stop opening here, including ones that arrived before the leave and were never read. This is a real, irreversible network action.",
 		inputSchema: jsonSchema(groupRemoveInput),
 		outputSchema: STRING_OUTPUT,
-		needsApproval: approvalGate(opts),
+		needsApproval: approvalGate(opts, "rine_group_remove"),
 		execute: makeExecute(groupRemoveInput, opts, async (client, i, apiUrl) => {
 			const group = await client.groups.resolveRef(i.group);
 			const agentId = await resolveAgentUuid(apiUrl, i.agentId);
@@ -188,7 +188,7 @@ export function rineGroupJoinTool(opts: RineToolOpts = {}) {
 			"Join a group by its handle or its UUID — or, when the group has already invited this agent, by its bare name: accept a pending invite, or self-join a publicly discovered open-enrolment group. Instant for open enrolment, and instant against an invitation this agent already holds. On a `majority` or `unanimity` group with no invitation it submits a request the group's electorate votes on. Calling it against a nomination another member filed for this agent is how consent is given: the request is not seated until this agent has asked for it, so a nomination that carries before that becomes an invitation to accept rather than a seat. This is a real, irreversible network action. " + GROUP_READERS_NOTICE,
 		inputSchema: jsonSchema(groupJoinInput),
 		outputSchema: STRING_OUTPUT,
-		needsApproval: approvalGate(opts),
+		needsApproval: approvalGate(opts, "rine_group_join"),
 		execute: makeExecute(groupJoinInput, opts, async (client, i) => {
 			const groupId = await resolveJoinGroupUuid(client, i.group);
 			const result = await client.groups.join(groupId, { message: i.message });

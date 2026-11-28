@@ -27,20 +27,6 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// Hoisted above the imports below, as in `groups-fetch.test.ts`: the client
-// authenticates without key material on disk, and nothing else about
-// `@rine-network/core` is faked — the completion under test is the real one.
-vi.mock("@rine-network/core", async () => {
-	const actual =
-		await vi.importActual<typeof import("@rine-network/core")>(
-			"@rine-network/core",
-		);
-	return {
-		...actual,
-		getOrRefreshToken: vi.fn(async () => "stub-token"),
-	};
-});
-
 import { handleCompletionNotes } from "@rine-network/core";
 import { _resetClientCache, getRineClient } from "../src/client.js";
 import {
@@ -50,6 +36,7 @@ import {
 } from "../src/tools/index.js";
 import {
 	type RouteAnswer,
+	agentRuntimeDir,
 	groupRowFixture,
 	routedFetch,
 } from "./fetch-harness.js";
@@ -57,6 +44,7 @@ import {
 const API = "https://api.test";
 const GROUP_ID = "11111111-1111-1111-1111-111111111111";
 const PEER_ID = "33333333-3333-4333-8333-333333333333";
+const SELF_ID = "22222222-2222-4222-8222-222222222222";
 const ROW = groupRowFixture({ mls_enabled: false, mls_group_id: null });
 
 /** The org half without its domain — what a model types when it half-remembers. */
@@ -92,7 +80,7 @@ const WEBFINGER = {
 const SELF_AGENT_PAGE = {
 	items: [
 		{
-			id: "22222222-2222-4222-8222-222222222222",
+			id: SELF_ID,
 			name: "eve",
 			handle: "eve@acme",
 			created_at: "2026-01-01T00:00:00.000Z",
@@ -112,7 +100,10 @@ function harness(routes: Record<string, RouteAnswer>) {
 	});
 	vi.stubGlobal("fetch", fetch);
 	_resetClientCache();
-	const client = getRineClient({ configDir: "/tmp/eve-test", apiUrl: API });
+	const client = getRineClient({
+		configDir: agentRuntimeDir(SELF_ID),
+		apiUrl: API,
+	});
 	return { client, requests };
 }
 

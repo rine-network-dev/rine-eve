@@ -1,6 +1,6 @@
 import type { GroupRead } from "@rine-network/core";
 import { matchGroupByName, recipientGroupForBareName } from "@rine-network/core";
-import { NotFoundError } from "@rine-network/sdk";
+import { AdminTierUnavailableError, NotFoundError } from "@rine-network/sdk";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { GROUP_ON_WAIT_MESSAGE, formatError } from "../src/errors.js";
@@ -137,6 +137,15 @@ describe("formatError (errors → readable strings)", () => {
 
 	it("stringifies a plain Error", () => {
 		expect(formatError(new Error("boom"))).toBe("boom");
+	});
+
+	it("names both agents when a configured agent is not this runtime's own", () => {
+		const refused = new AdminTierUnavailableError({ ownAgent: "kofi@acme.rine.network", named: "ops" });
+
+		expect(formatError(refused)).toBe(
+			"This client acts only as kofi@acme.rine.network; the configured agent ops is not that agent.",
+		);
+		expect(formatError(new AdminTierUnavailableError())).toBe(new AdminTierUnavailableError().message);
 	});
 
 	it("handles non-Error throwables", () => {

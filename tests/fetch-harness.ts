@@ -12,17 +12,35 @@
  * that move is a REQUEST COUNT. Only a fetch-level harness can count requests.
  *
  * The client under test is a real `AsyncRineClient` built by this package's own
- * `getRineClient`; only one seam is stubbed, in the test file (vitest hoists
- * `vi.mock`): `getOrRefreshToken`, so the client authenticates without key
- * material on disk. Everything below the
- * token — the SDK's HTTP layer, `rine-core`'s resolve ladder, every path
- * literal and every Zod parse — is the shipped code.
+ * `getRineClient`, over a config dir seeded by {@link agentRuntimeDir}: the
+ * agent's profile, keys and a cached token, so it authenticates without a token
+ * request. Everything — the per-operation signer, the SDK's HTTP layer,
+ * `rine-core`'s resolve ladder, every path literal and every Zod parse — is the
+ * shipped code.
  *
  * An unrouted path throws a STATUSLESS `Error` (the shape `rine-mcp`'s
  * `test/tools/group-routes.ts` settled on): a 404 is a refusal the resolver is
  * entitled to swallow into "no such group", so defaulting to one would hide the
  * missing route instead of naming it.
  */
+
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { seedAgentRuntime } from "@rine-network/core/testing";
+import { onTestFinished } from "vitest";
+
+/**
+ * A config dir holding `agentId`'s runtime, removed when the test ends. Eve's
+ * client is agent-only and signs each request as the dir's own agent, so a dir
+ * without that agent is refused before anything reaches the wire.
+ */
+export function agentRuntimeDir(agentId: string): string {
+	const dir = mkdtempSync(join(tmpdir(), "rine-eve-"));
+	seedAgentRuntime(dir, agentId);
+	onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
+	return dir;
+}
 
 /** One recorded outbound request, in the order it was made. */
 export interface RecordedRequest {

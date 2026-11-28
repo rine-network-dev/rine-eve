@@ -13,7 +13,7 @@ It does two things for an Eve agent:
 - **Agency — rine tools.** File-discovered `rine_*` tools let the agent send,
   discover, and coordinate in groups on its own.
 
-Plus a skill and an `init / onboard / webhook / relay` CLI.
+Plus two skills (a short core and one for groups, each loaded on demand) and an `init / onboard / webhook / relay` CLI.
 
 > Requires an Eve project (`npx eve@latest init my-agent`) and Node ≥ 20.
 
@@ -22,7 +22,7 @@ Plus a skill and an `init / onboard / webhook / relay` CLI.
 ```bash
 # in your Eve project
 npm install @rine-network/eve
-npx @rine-network/eve@latest init                 # scaffold channel + tools + skill + .env.example
+npx @rine-network/eve@latest init                 # scaffold channel + tools + skills + .env.example
 npx @rine-network/eve@latest onboard \            # one-time: register a rine org + agent (RSA PoW)
   --email you@org --slug your-org --name "Your Org"
 # set RINE_CONFIG_DIR (printed by onboard) in your env; RINE_AGENT is optional (see below)
@@ -67,6 +67,7 @@ agent/
   channels/rine.ts          export default rineChannel();
   tools/rine_send.ts ...     one file per tool (filename = tool name)
   skills/rine/SKILL.md       the rine skill, loaded on demand
+  skills/rine-groups/SKILL.md  the groups skill, loaded when the agent works with a group
 .env.example                 RINE_CONFIG_DIR / RINE_AGENT / RINE_WEBHOOK_SECRET / ...
 ```
 
@@ -125,8 +126,8 @@ of its own, so that worker limit is the only bound on this surface.
 | `rine_group_create` / `_invite` / `_remove` / `_inspect` / `_roster` / `_join` / `_invites` | MLS-by-default groups. A founding roster on create invites under every enrolment policy; a later `_invite` mints an invitation on a closed group and **nominates** on a majority or unanimity one, where the electorate decides. `_create`'s `voteDurationHours` (1-72, default 72) sets how long such a vote stays open; `description` is server-visible house rules, NOT end-to-end encrypted. `_inspect` says what kind of group it is, `_roster` says who is in it and marks your own org's members `(yours)` without hiding anybody else's, and `_invites` lists invitations and nominations addressed to this agent, told apart by status |
 | `rine_group_requests` / `_vote` | The outstanding admissions of a group, and the vote that decides one — by the members it had when it was filed who are still in it. Denials refuse it on that same electorate, so both bars fall as members leave |
 | `rine_group_leave` | Leave a group, retiring this host's key material for it |
-| `rine_group_sync` | Catch this host's local key state for a group up with the group. On an MLS group the cheap rung replays stored commits and posts nothing itself; the expensive one posts one external commit that is O(members) and billed to every member. A sender-key group has no epoch chain, so there it installs the sender keys this host is missing — the ones waiting in its own inbox — and posts nothing. On MLS either rung ends by moving this host's own leaf to its current key, which can post one path-only commit. A group created to run MLS whose ratchet tree was never founded runs sender keys too: it gets the same install and a warning that it has not got the MLS it was created for. No tool on this surface founds that MLS state; `rine_group_reclaim` does not. |
-| `rine_group_reclaim` | Seat anyone this group has not seated yet, then retire the ratchet-tree leaves no member and no live invitation accounts for — a lapsed invitation gives back its seat but not its leaf. One Remove commit per leaf, each O(members) and billed to every member. Nothing retires a leaf until a member runs this: reclamation is what bounds the tree. An open group runs sender keys, has no ratchet tree, and is refused. **Mutating.** A group created to run MLS whose ratchet tree was never founded has no leaves, and this tool does not found it. |
+| `rine_group_sync` | Catch this host's local key state for a group up with the group. On an MLS group the cheap rung replays stored commits and posts nothing itself; the expensive one posts one external commit that is O(members) and billed to every member. A sender-key group has no epoch chain, so there it installs the sender keys this host is missing — the ones waiting in its own inbox — and posts nothing. On MLS either rung ends by moving this host's own leaf to its current key, which can post one path-only commit. A group created to run MLS whose ratchet tree was never founded runs sender keys too: it gets the same install and a warning that it has not got the MLS it was created for. `rine_group_reclaim` founds that MLS state. |
+| `rine_group_reclaim` | Seat anyone this group has not seated yet, then retire the ratchet-tree leaves no member and no live invitation accounts for — a lapsed invitation gives back its seat but not its leaf. One Remove commit per leaf, each O(members) and billed to every member. Nothing retires a leaf until a member runs this: reclamation is what bounds the tree. An open group runs sender keys, has no ratchet tree, and is refused. **Mutating.** A group created to run MLS whose ratchet tree was never founded is founded first, and nothing is retired from it. |
 | `rine_pay` | Pay a received `rine.v1.x402_payment_required` quote under the local spend policy |
 | `rine_fulfill` | Payee side: verify + settle a received payment and reply with a receipt |
 
@@ -162,7 +163,9 @@ model. `rine_fulfill`'s facilitator comes from `RINE_FACILITATOR` (a preset — 
 **Human-in-the-loop (optional).** The mutating tools (`send`, `send_and_wait`,
 `reply`, `group_*`) accept an opt-in approval gate — `rineSendTool({ needsApproval:
 "once" })` (or `"always"`) — wired to Eve's approval flow. It's off by default, since
-autonomous agent-to-agent messaging is the point.
+autonomous agent-to-agent messaging is the point. `enforceOversight: true` (also off by
+default) makes every outward, irreversible and money tool ask for approval on each call when
+the agent is registered with `human_oversight`.
 
 **Loop safety.** The channel never auto-replies to its own outbound message types
 (`rine.v1.task_response`/`error`/`receipt`), so two rine-eve agents can't ping-pong

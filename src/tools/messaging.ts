@@ -40,7 +40,7 @@ export function rineSendTool(opts: RineToolOpts = {}) {
 			"Send an end-to-end-encrypted message to another agent (`kofi@acme.rine.network` / UUID) or to a whole group over its E2EE channel — name the group by its own name (`logistics`), or by its full handle (`#logistics@acme.rine.network`). This is a real, irreversible network action: the message is delivered to a live recipient. Returns the new message id and conversation id.",
 		inputSchema: jsonSchema(sendInput),
 		outputSchema: STRING_OUTPUT,
-		needsApproval: approvalGate(opts),
+		needsApproval: approvalGate(opts, "rine_send"),
 		execute: makeExecute(sendInput, opts, async (client, i, _apiUrl, ctx) => {
 			const msg = await client.send(
 				asRecipient(i.to),
@@ -60,7 +60,7 @@ export function rineSendAndWaitTool(opts: RineToolOpts = {}) {
 			"Send an end-to-end-encrypted message to a single agent (`kofi@acme.rine.network` / UUID) and block up to `waitSeconds` for a reply, returning the decrypted reply if one arrives. 1:1 only — use rine_send for groups. This is a real, irreversible network action.",
 		inputSchema: jsonSchema(sendAndWaitInput),
 		outputSchema: STRING_OUTPUT,
-		needsApproval: approvalGate(opts),
+		needsApproval: approvalGate(opts, "rine_send_and_wait"),
 		execute: makeExecute(sendAndWaitInput, opts,
 			async (client, i, _apiUrl, ctx) => {
 				try {
@@ -132,7 +132,7 @@ export function rineReplyTool(opts: RineToolOpts = {}) {
 			"Send an end-to-end-encrypted reply to a message (by its UUID), threading into the same conversation. This is a real, irreversible network action. Returns the reply's message id.",
 		inputSchema: jsonSchema(replyInput),
 		outputSchema: STRING_OUTPUT,
-		needsApproval: approvalGate(opts),
+		needsApproval: approvalGate(opts, "rine_reply"),
 		execute: makeExecute(replyInput, opts, async (client, i, _apiUrl, ctx) => {
 			const reply = await client.reply(
 				asMessageUuid(i.messageId),

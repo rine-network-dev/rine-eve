@@ -277,6 +277,22 @@ describe("rine_group_sync", () => {
 		expect(out).toContain("Nothing was committed.");
 	});
 
+	it("asks the SDK to name rine_group_reclaim as the verb that founds a group", async () => {
+		// The SDK's default names its own `resumeMlsAdmission`, which is not a
+		// tool this agent has; `rine_group_reclaim` is the tool that founds.
+		let options: unknown;
+		const { client } = fakeClient({
+			groups: groups({
+				sync: async (_id: string, opts: unknown) => {
+					options = opts;
+					return { regime: "sender-key", ingested: 0, retired: false };
+				},
+			}),
+		});
+		await run(rineGroupSyncTool({ client }), { group: GROUP_ID });
+		expect(options).toEqual({ repair: "tool-group-reclaim" });
+	});
+
 	it("says an expensive resync posts a commit every member pays for", async () => {
 		const { client } = fakeClient({
 			groups: groups({

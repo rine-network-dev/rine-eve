@@ -10,7 +10,11 @@
  */
 
 import type { ThreadEntry } from "@rine-network/sdk";
-import { withoutHiddenFrames } from "@rine-network/core";
+import {
+	catchUpNote,
+	foldCatchUps,
+	withoutHiddenFrames,
+} from "@rine-network/core";
 import { renderThreadLine } from "./format.js";
 
 /** char ≈ 4 × tokens — the coarse proxy the spec specifies. */
@@ -50,5 +54,9 @@ export function renderTranscriptContext(
 	kept.reverse();
 
 	if (kept.length < lines.length) kept.unshift(OMITTED_MARKER);
+	// Asked of ALL entries (a hidden control frame may have run the sync) and kept
+	// outside the budget: it says what this render did to the agent's group state.
+	const note = catchUpNote(foldCatchUps(entries.map((e) => e.catchUp)));
+	if (note) kept.unshift(note);
 	return kept;
 }

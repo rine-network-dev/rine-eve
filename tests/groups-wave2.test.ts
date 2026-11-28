@@ -7,6 +7,7 @@
  * shape of the code that produces them.
  */
 
+import { CARRIED_NOMINATION_SENTENCE } from "@rine-network/core";
 import { describe, expect, it } from "vitest";
 import {
 	VISIBILITY_REQUIRED,
@@ -120,8 +121,8 @@ describe("the create head says what the group it just made actually runs", () =>
 		expect(out).toContain("Created group #ops@acme");
 		expect(out).toContain("sender-key E2EE");
 		expect(out).toContain("ratchet tree was never founded");
-		// No verb is named, because this surface has none that would act.
-		expect(out).toContain("No verb on this surface founds it");
+		// The tool that founds a never-founded group on this surface is named.
+		expect(out).toContain("Run rine_group_reclaim on it to found its MLS state");
 		expect(out).not.toMatch(/broken|frozen|failed|cannot carry|holds no keys/i);
 		// The note carries the fact, so the mode field does not repeat it.
 		expect(out).not.toContain("(MLS never founded)");
@@ -299,7 +300,7 @@ describe("plural invite, singular untouched", () => {
 		});
 		expect(seenTarget).toBe(AGENT_A);
 		expect(out).toBe(
-			`Invited ${AGENT_A} to ${GROUP_ID}. A closed group mints an invitation that holds a ratchet-tree seat until it is accepted or expires; an open group mints none, because nobody needs one to join it.`,
+			`Invited ${AGENT_A} to ${GROUP_ID}. A closed group mints an invitation that holds a ratchet-tree seat until it is accepted or expires; an open group mints none, because nobody needs one to join it. ${CARRIED_NOMINATION_SENTENCE}`,
 		);
 	});
 

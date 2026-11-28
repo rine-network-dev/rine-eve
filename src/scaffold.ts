@@ -13,6 +13,7 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
+import { RINE_GROUPS_SKILL_FILE } from "./skill-content-groups.js";
 import { RINE_SKILL_FILE } from "./skill-content.js";
 import { RINE_TOOL_META, type RineToolMeta } from "./tools/registry.js";
 
@@ -62,7 +63,7 @@ export function resolveToolSelection(value: string | undefined): RineToolMeta[] 
 		if (tokens.includes(spec.name) || tokens.includes(spec.domain)) out.push(spec);
 	}
 	const matchedDomains = new Set(RINE_TOOL_META.map((s) => s.domain));
-	const matchedNames = new Set(RINE_TOOL_META.map((s) => s.name));
+	const matchedNames = new Set<string>(RINE_TOOL_META.map((s) => s.name));
 	for (const tok of tokens) {
 		if (!matchedDomains.has(tok as RineToolMeta["domain"]) && !matchedNames.has(tok)) {
 			throw new Error(
@@ -138,6 +139,12 @@ export function scaffoldRine(opts: ScaffoldOptions = {}): ScaffoldResult {
 	writeFile(
 		join(agentDir, "skills", "rine", "SKILL.md"),
 		RINE_SKILL_FILE,
+		force,
+		res,
+	);
+	writeFile(
+		join(agentDir, "skills", "rine-groups", "SKILL.md"),
+		RINE_GROUPS_SKILL_FILE,
 		force,
 		res,
 	);

@@ -27,6 +27,8 @@ import { always, never, once } from "eve/tools/approval";
 import type { z } from "zod";
 import { type RineClientOpts, actingAgent, getRineClient } from "./client.js";
 import { formatError } from "./errors.js";
+import { isOversightGated, oversightRequired } from "./oversight.js";
+import type { RineToolName } from "./tools/registry.js";
 import type { TurnContext } from "./turn-replies.js";
 
 /**
@@ -45,6 +47,14 @@ export interface RineToolOpts extends RineClientOpts {
 	 */
 	needsApproval?: "always" | "once" | "never";
 	/**
+	 * Opt-in oversight: when the acting agent was registered with `human_oversight`
+	 * on, the tools the operation catalog rates outward, irreversible or money ask
+	 * for approval on every call, whatever `needsApproval` says. Off by default.
+	 * The flag is read from the server on the first gated call, which asks while
+	 * the read is pending or if it fails.
+	 */
+	enforceOversight?: boolean;
+	/**
 	 * Facilitator for the payee `rine_fulfill` tool: a preset name
 	 * (`cdp` / `payai` / `x402-rs`) or an explicit base URL. Falls back to the
 	 * `RINE_FACILITATOR` env var. Ignored by every other tool. Verify/settle is
@@ -56,10 +66,21 @@ export interface RineToolOpts extends RineClientOpts {
 }
 
 /**
- * Resolve {@link RineToolOpts.needsApproval} to an Eve `needsApproval` callback,
- * or `undefined` (no gate) when unset. Only the mutating tool factories apply it.
+ * Resolve {@link RineToolOpts.needsApproval} and {@link RineToolOpts.enforceOversight}
+ * to an Eve `needsApproval` callback for the MCP-named `tool`, or `undefined` (no
+ * gate) when neither applies. Only the mutating tool factories call it.
  */
 export function approvalGate(
+	opts: RineToolOpts,
+	tool: RineToolName,
+): ((ctx: NeedsApprovalContext) => boolean) | undefined {
+	const base = needsApprovalGate(opts);
+	if (!opts.enforceOversight || !isOversightGated(tool)) return base;
+	return (ctx) =>
+		oversightRequired(opts, () => resolveClient(opts)) || (base?.(ctx) ?? false);
+}
+
+function needsApprovalGate(
 	opts: RineToolOpts,
 ): ((ctx: NeedsApprovalContext) => boolean) | undefined {
 	switch (opts.needsApproval) {

@@ -2,7 +2,7 @@
 /**
  * `rine-eve` CLI — `npx @rine-network/eve <command>`.
  *
- *   init      scaffold agent/channels/rine.ts, agent/tools/*.ts, agent/skills/rine/SKILL.md, .env.example
+ *   init      scaffold agent/channels/rine.ts, agent/tools/*.ts, agent/skills/rine/SKILL.md, agent/skills/rine-groups/SKILL.md, .env.example
  *   onboard   register a rine org + first agent (RSA proof-of-work, one-time)
  *   webhook   register/delete the rine webhook for your deployed agent's inbound route
  *   relay     dev pump: forward new rine mail to your local `eve dev` channel route

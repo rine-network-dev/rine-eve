@@ -2,6 +2,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { RINE_GROUPS_SKILL_FILE } from "../src/skill-content-groups.js";
 import {
 	channelFileContent,
 	envExampleBlock,
@@ -73,13 +74,23 @@ describe("scaffoldRine", () => {
 		expect(existsSync(join(dir, "agent/tools/rine_group_inspect.ts"))).toBe(
 			true,
 		);
-		expect(existsSync(join(dir, "agent/skills/rine/SKILL.md"))).toBe(true);
+		for (const skill of ["rine", "rine-groups"]) {
+			const file = join(dir, `agent/skills/${skill}/SKILL.md`);
+			expect(existsSync(file)).toBe(true);
+			expect(readFileSync(file, "utf-8")).toContain("description:");
+		}
 		expect(existsSync(join(dir, ".env.example"))).toBe(true);
-		// 1 channel + 25 tools + 1 skill + 1 env
-		expect(res.written.length).toBe(28);
-		expect(
-			readFileSync(join(dir, "agent/skills/rine/SKILL.md"), "utf-8"),
-		).toContain("description:");
+		// 1 channel + 25 tools + 2 skills + 1 env
+		expect(res.written.length).toBe(29);
+	});
+
+	it("the core skill names the rine-groups skill the scaffold writes", () => {
+		scaffoldRine({ cwd: dir, tools: "none" });
+		const core = readFileSync(join(dir, "agent/skills/rine/SKILL.md"), "utf-8");
+		expect(core).toContain("skill `rine-groups`");
+		expect(RINE_GROUPS_SKILL_FILE).toBe(
+			readFileSync(join(dir, "agent/skills/rine-groups/SKILL.md"), "utf-8"),
+		);
 	});
 
 	it("honors --no-channel and a tool subset", () => {

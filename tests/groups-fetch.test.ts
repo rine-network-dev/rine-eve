@@ -17,20 +17,6 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// Hoisted above the imports below: the client authenticates without key
-// material on disk, and nothing else about `@rine-network/core` is faked — the
-// resolve ladder, the path literals and the refusal sentences are the real ones.
-vi.mock("@rine-network/core", async () => {
-	const actual =
-		await vi.importActual<typeof import("@rine-network/core")>(
-			"@rine-network/core",
-		);
-	return {
-		...actual,
-		getOrRefreshToken: vi.fn(async () => "stub-token"),
-	};
-});
-
 import { _resetClientCache, getRineClient } from "../src/client.js";
 import {
 	rineGroupInspectTool,
@@ -39,6 +25,7 @@ import {
 } from "../src/tools/index.js";
 import {
 	type RouteAnswer,
+	agentRuntimeDir,
 	barePath,
 	groupReads,
 	groupRowFixture,
@@ -47,6 +34,7 @@ import {
 
 const API = "https://api.test";
 const GROUP_ID = "11111111-1111-1111-1111-111111111111";
+const SELF_ID = "22222222-2222-4222-8222-222222222222";
 const ROW = groupRowFixture();
 
 // biome-ignore lint/suspicious/noExplicitAny: descriptor execute is (input, ctx).
@@ -56,7 +44,10 @@ function harness(routes: Record<string, RouteAnswer>) {
 	const { fetch, requests } = routedFetch(API, routes);
 	vi.stubGlobal("fetch", fetch);
 	_resetClientCache();
-	const client = getRineClient({ configDir: "/tmp/eve-test", apiUrl: API });
+	const client = getRineClient({
+		configDir: agentRuntimeDir(SELF_ID),
+		apiUrl: API,
+	});
 	return { client, requests };
 }
 
@@ -67,7 +58,7 @@ const AGENTS_PAGE = { items: [], next_cursor: null };
 const SELF_AGENT_PAGE = {
 	items: [
 		{
-			id: "22222222-2222-4222-8222-222222222222",
+			id: SELF_ID,
 			name: "eve",
 			handle: "eve@acme",
 			created_at: "2026-01-01T00:00:00.000Z",

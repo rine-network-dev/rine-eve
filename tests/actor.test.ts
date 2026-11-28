@@ -91,6 +91,14 @@ function actorHeaderOf(url: string): string | undefined {
 	)?.[1];
 }
 
+/**
+ * Make `agentId` the config dir's own agent. Eve's client is agent-only, so it
+ * signs only as that agent and refuses to act as a sibling.
+ */
+function runAs(agentId: string): void {
+	seedAgentRuntime(configDir, agentId);
+}
+
 beforeEach(() => {
 	_resetClientCache();
 	configDir = fs.mkdtempSync(join(tmpdir(), "rine-eve-actor-"));
@@ -142,11 +150,12 @@ describe("actingAgent — rungs 1 and 2 of the ladder", () => {
 
 describe("the Eve tool surface still opts into RINE_AGENT", () => {
 	it("sends the env agent on the wire", async () => {
-		process.env.RINE_AGENT = "kofi";
+		runAs(KOFI);
+		process.env.RINE_AGENT = KOFI;
 
 		await resolveClient({ configDir, apiUrl: API_URL }).identity.listAgents();
 
-		expect(actorHeaderOf("/agents")).toBe("kofi");
+		expect(actorHeaderOf("/agents")).toBe(KOFI);
 	});
 
 	it("sends no acting-agent header when RINE_AGENT is unset — the falsifier", async () => {
@@ -158,6 +167,7 @@ describe("the Eve tool surface still opts into RINE_AGENT", () => {
 
 describe("registerRineWebhook runs the whole ladder", () => {
 	it("resolves a bare RINE_AGENT name to that agent's id", async () => {
+		runAs(KOFI);
 		process.env.RINE_AGENT = "kofi";
 
 		await registerRineWebhook({
@@ -182,16 +192,28 @@ describe("registerRineWebhook runs the whole ladder", () => {
 		expect(createdWebhookBody().agent_id).toBe(BOB);
 	});
 
-	it("refuses by naming the org's agents when nobody is named", async () => {
+	it("acts as the config dir's own agent when nobody is named, with no agent list", async () => {
+		await registerRineWebhook({
+			baseUrl: "https://app.vercel.app",
+			configDir,
+			apiUrl: API_URL,
+		});
+
+		expect(createdWebhookBody().agent_id).toBe(BOB);
+		expect(calls.filter((c) => c.url.includes("/agents"))).toEqual([]);
+	});
+
+	it("refuses a sibling RINE_AGENT names instead of registering for its own agent", async () => {
+		// At the agent tier `GET /agents` lists only the caller. The one-agent
+		// fallback used to take that for the org and register the webhook for
+		// bob, saying the org had one agent.
+		installFetchStub([agentRow(BOB, "bob")]);
+		process.env.RINE_AGENT = "kofi";
+
 		await expect(
-			registerRineWebhook({
-				baseUrl: "https://app.vercel.app",
-				configDir,
-				apiUrl: API_URL,
-			}),
-		).rejects.toThrow(
-			/more than one agent[\s\S]*bob \(bob@acme\)[\s\S]*kofi \(kofi@acme\)[\s\S]*Name one of them with agent, or set RINE_AGENT\./,
-		);
+			registerRineWebhook({ baseUrl: "https://app.vercel.app", configDir, apiUrl: API_URL }),
+		).rejects.toMatchObject({ name: "AdminTierUnavailableError", named: "kofi" });
+		expect(calls.filter((c) => c.url.includes("/webhooks"))).toEqual([]);
 	});
 
 	it("needs no agent at all in a single-agent org — the falsifier for the refusal", async () => {
@@ -206,41 +228,19 @@ describe("registerRineWebhook runs the whole ladder", () => {
 		expect(createdWebhookBody().agent_id).toBe(BOB);
 	});
 
-	it("acts as that only agent on a value that names nobody, and logs it", async () => {
-		// The measured defect this reverses: a caller — or a scaffolder's
-		// placeholder — puts a word in the actor slot and the whole command dies
-		// before it registers anything. With one agent there is nothing to choose
-		// between, so it registers and the operator log says what was ignored.
+	it("refuses a value its own agent does not answer to, which it cannot verify, and registers nothing", async () => {
+		// An agent-only client sees only its own agent, so it cannot tell a
+		// placeholder from a sibling; both are refused, as the other surfaces do.
 		installFetchStub([agentRow(BOB, "bob")]);
-		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 
-		await registerRineWebhook({
-			baseUrl: "https://app.vercel.app",
-			agent: "null",
-			configDir,
-			apiUrl: API_URL,
-		});
-
-		expect(createdWebhookBody().agent_id).toBe(BOB);
-		expect(warn).toHaveBeenCalledWith(
-			"rine: Ignored agent 'null': this org has one agent, so " +
-				"bob (bob@acme) acted. Omit agent for a one-agent org.",
-		);
-		warn.mockRestore();
-	});
-
-	it("still refuses on a multi-agent org, where there is a choice to make", async () => {
 		await expect(
-			registerRineWebhook({
-				baseUrl: "https://app.vercel.app",
-				agent: "null",
-				configDir,
-				apiUrl: API_URL,
-			}),
-		).rejects.toThrow("No agent named 'null'.");
+			registerRineWebhook({ baseUrl: "https://app.vercel.app", agent: "null", configDir, apiUrl: API_URL }),
+		).rejects.toMatchObject({ name: "AdminTierUnavailableError" });
+		expect(calls.filter((c) => c.url.includes("/webhooks"))).toEqual([]);
 	});
 
 	it("resolves a handle against this org's own agents, not WebFinger", async () => {
+		runAs(KOFI);
 		// A webhook is registered against an agent id, so this rung has to end
 		// in one. It used to end in whatever WebFinger said owned the handle —
 		// a question about the whole network — so a handle belonging to another
@@ -257,7 +257,7 @@ describe("registerRineWebhook runs the whole ladder", () => {
 		expect(calls.filter((c) => c.url.includes("webfinger"))).toEqual([]);
 	});
 
-	it("refuses a handle this org does not own, naming the agents it has", async () => {
+	it("refuses a handle another org owns", async () => {
 		await expect(
 			registerRineWebhook({
 				baseUrl: "https://app.vercel.app",
@@ -265,9 +265,7 @@ describe("registerRineWebhook runs the whole ladder", () => {
 				configDir,
 				apiUrl: API_URL,
 			}),
-		).rejects.toThrow(
-			/No agent with handle 'kofi@other-org\.rine\.network'[\s\S]*bob \(bob@acme\)[\s\S]*kofi \(kofi@acme\)/,
-		);
+		).rejects.toMatchObject({ name: "AdminTierUnavailableError" });
 		expect(calls.filter((c) => c.url.includes("/webhooks"))).toEqual([]);
 	});
 
@@ -275,6 +273,7 @@ describe("registerRineWebhook runs the whole ladder", () => {
 		// A UUID answers rung 1 outright, so the org's agent list can neither
 		// change the answer nor be required to read it: a deployment whose token
 		// cannot list agents still registers its own webhook.
+		runAs(KOFI);
 		process.env.RINE_AGENT = KOFI;
 
 		await registerRineWebhook({

@@ -22,24 +22,7 @@
  * inbound message), so that worker-side bounded retry is the ONLY retry there is.
  */
 
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-
-// Hoisted above the imports below: the client authenticates without key material
-// on disk, and nothing else about `@rine-network/core` is faked — the acting-agent
-// header, the peek header's spelling and the HTTP layer are the shipped ones.
-vi.mock("@rine-network/core", async () => {
-	const actual =
-		await vi.importActual<typeof import("@rine-network/core")>(
-			"@rine-network/core",
-		);
-	return {
-		...actual,
-		getOrRefreshToken: vi.fn(async () => "stub-token"),
-	};
-});
 
 import { ACTING_AGENT_HEADER, PEEK_HEADER } from "@rine-network/core";
 import { X402_MESSAGE_TYPE } from "@rine-network/sdk";
@@ -55,6 +38,7 @@ import {
 } from "../src/channel-core.js";
 import { _resetClientCache, getRineClient } from "../src/client.js";
 import { signRineBody } from "../src/hmac.js";
+import { agentRuntimeDir } from "./fetch-harness.js";
 import { fakeClient, makeMsg } from "./helpers.js";
 
 const SECRET = "whsec";
@@ -227,12 +211,12 @@ const sealedGroupRow = {
 	group_handle: "#team@acme",
 };
 
-function wireHarness(routes: Record<string, unknown>, configDir?: string) {
+function wireHarness(routes: Record<string, unknown>) {
 	const { fetch, requests } = wireFetch(routes);
 	vi.stubGlobal("fetch", fetch);
 	_resetClientCache();
 	const client = getRineClient({
-		configDir: configDir ?? "/tmp/eve-peek-test",
+		configDir: agentRuntimeDir(SELF_ID),
 		apiUrl: API,
 	});
 	return { client, requests };
@@ -241,14 +225,10 @@ function wireHarness(routes: Record<string, unknown>, configDir?: string) {
 const marked = (requests: readonly WireRequest[]) =>
 	requests.filter((q) => q.path.includes("mark-delivered"));
 
-/** Config dirs the sender-key case writes into; removed after each test. */
-const tmpDirs: string[] = [];
-
 beforeEach(() => _resetClientCache());
 afterEach(() => {
 	vi.unstubAllGlobals();
 	_resetClientCache();
-	for (const d of tmpDirs.splice(0)) rmSync(d, { recursive: true, force: true });
 });
 
 describe("the inbound read, at the wire", () => {
@@ -295,19 +275,14 @@ describe("the inbound read, at the wire", () => {
 	// Measured here against the shipped SDK, with the recovery running and
 	// finding nothing.
 	it("test_group_row_when_the_sender_key_never_arrives_then_422_and_nothing_is_consumed", async () => {
-		const dir = mkdtempSync(join(tmpdir(), "eve-peek-sk-"));
-		tmpDirs.push(dir);
-		const { client, requests } = wireHarness(
-			{
+		const { client, requests } = wireHarness({
 				[`GET /messages/${MSG_ID}`]: sealedGroupRow,
 				"GET /agents": SELF_AGENT_PAGE,
 				// The one-shot recovery's own lookup: this agent's inbox, scanned for
 				// a pending sender-key distribution. Empty — nobody has sent one — so
 				// the retry re-decrypts and fails for the same reason as the first try.
 				[`GET /agents/${SELF_ID}/messages`]: { items: [], next_cursor: null },
-			},
-			dir,
-		);
+		});
 		const r = recSend();
 		const res = await processInbound(mkDeps({ client, send: r.send }));
 

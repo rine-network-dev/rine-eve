@@ -23,7 +23,7 @@ export interface RineToolMeta {
  * (messaging → discovery → groups → payments). `name` === scaffolded filename ===
  * tool name.
  */
-export const RINE_TOOL_META: readonly RineToolMeta[] = [
+export const RINE_TOOL_META = [
 	{ name: "rine_send", factoryName: "rineSendTool", domain: "messaging" },
 	{
 		name: "rine_send_and_wait",
@@ -113,4 +113,7 @@ export const RINE_TOOL_META: readonly RineToolMeta[] = [
 	},
 	{ name: "rine_pay", factoryName: "rinePayTool", domain: "payments" },
 	{ name: "rine_fulfill", factoryName: "rineFulfillTool", domain: "payments" },
-];
+] as const satisfies readonly RineToolMeta[];
+
+/** A tool's canonical name, so a gate named for a tool that does not exist fails to compile. */
+export type RineToolName = (typeof RINE_TOOL_META)[number]["name"];

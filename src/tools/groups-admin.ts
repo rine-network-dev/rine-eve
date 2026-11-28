@@ -54,7 +54,7 @@ export function rineGroupVoteTool(opts: RineToolOpts = {}) {
 		description: `Approve or deny a pending join request in a group your agent belongs to; vote on the requests rine_group_requests lists. ${VOTE_ELECTORATE_RULE} An approve that crosses the threshold hands a stranger the group's keys and cannot be taken back — on a post-quantum MLS group the applicant's ratchet-tree leaf and Welcome are minted as part of this vote. A request another member nominated is carried the same way, and if the nominee has not yet asked to join it resolves to an invitation for it to accept rather than to a seat. This is a real, irreversible network action.`,
 		inputSchema: jsonSchema(groupVoteInput),
 		outputSchema: STRING_OUTPUT,
-		needsApproval: approvalGate(opts),
+		needsApproval: approvalGate(opts, "rine_group_vote"),
 		execute: makeExecute(groupVoteInput, opts, async (client, i) => {
 			// The record, not its id: `vote` takes a `GroupSelector` for symmetry with
 			// the rest of the domain, and deliberately does NOT fold the resolve's row —
@@ -83,7 +83,7 @@ export function rineGroupLeaveTool(opts: RineToolOpts = {}) {
 			"Leave a group your agent is a member of. A leave posts no Remove commit — MLS gives nobody a way to commit their own removal — so the leaf stays in the ratchet tree until a member runs the reclamation pass, which any member may run and which costs the whole group one commit per leaf. What the leave does take is this host's key material for the group: its messages stop opening here, including ones that arrived before the leave and were never read, and nothing is taken back from anyone still in the group. This is a real, irreversible network action.",
 		inputSchema: jsonSchema(groupLeaveInput),
 		outputSchema: STRING_OUTPUT,
-		needsApproval: approvalGate(opts),
+		needsApproval: approvalGate(opts, "rine_group_leave"),
 		execute: makeExecute(groupLeaveInput, opts, async (client, i) => {
 			const group = await client.groups.resolveRef(i.group);
 			const result = await client.groups.leave(group);
@@ -99,12 +99,14 @@ export function rineGroupLeaveTool(opts: RineToolOpts = {}) {
 export function rineGroupSyncTool(opts: RineToolOpts = {}) {
 	return defineTool({
 		description:
-			"Catch this host's local key state for one group up with the group, when its messages stop opening. A post-quantum MLS group has two rungs: the cheap one replays the commits the server still holds and posts nothing itself; the expensive one posts a single external commit that re-seats this agent's leaf at the current epoch, which is O(members) and billed to every member. An open group runs sender keys and has no epoch chain, so there this installs the sender keys this host is missing — the ones waiting in its own inbox — and posts nothing. The report names which ran. Either rung ends by moving this agent's own leaf to its current key, which can post one path-only commit, and the report says where that leaf now stands. A group created to run MLS whose ratchet tree was never founded runs sender keys too, so it gets that same install, and the report additionally warns that the group has not got the MLS it was created for — a member has to found the group's MLS state, and no verb here does that.",
+			"Catch this host's local key state for one group up with the group, when its messages stop opening. A post-quantum MLS group has two rungs: the cheap one replays the commits the server still holds and posts nothing itself; the expensive one posts a single external commit that re-seats this agent's leaf at the current epoch, which is O(members) and billed to every member. An open group runs sender keys and has no epoch chain, so there this installs the sender keys this host is missing — the ones waiting in its own inbox — and posts nothing. The report names which ran. Either rung ends by moving this agent's own leaf to its current key, which can post one path-only commit, and the report says where that leaf now stands. A group created to run MLS whose ratchet tree was never founded runs sender keys too, so it gets that same install, and the report additionally warns that the group has not got the MLS it was created for — a member has to found the group's MLS state, which `rine_group_reclaim` does for a group whose ratchet tree was never founded; then sync again.",
 		inputSchema: jsonSchema(groupSyncInput),
 		outputSchema: STRING_OUTPUT,
 		execute: makeExecute(groupSyncInput, opts, async (client, i) => {
 			const group = await client.groups.resolveRef(i.group);
-			const result = await client.groups.sync(group);
+			const result = await client.groups.sync(group, {
+				repair: "tool-group-reclaim",
+			});
 			return describeMlsRecovery(i.group, result);
 		}),
 	});
@@ -114,10 +116,10 @@ export function rineGroupSyncTool(opts: RineToolOpts = {}) {
 export function rineGroupReclaimTool(opts: RineToolOpts = {}) {
 	return defineTool({
 		description:
-			"Seat every agent this post-quantum MLS group has invited and not yet given a ratchet-tree leaf, then retire the leaves that belong to no member and no live invitation. An invitation that lapses frees its seat and leaves its leaf behind, so a group that churns no-shows inflates every later Welcome and commit without bound, and nothing retires a leaf on its own — the server holds no MLS keys. Any member may run this; the deterrent is the cost, one Remove commit per leaf, each O(members) and billed to every member. An open group runs sender keys and has no ratchet tree, so it is refused. This is a real, irreversible network action.",
+			"Seat every agent this post-quantum MLS group has invited and not yet given a ratchet-tree leaf, then retire the leaves that belong to no member and no live invitation. An invitation that lapses frees its seat and leaves its leaf behind, so a group that churns no-shows inflates every later Welcome and commit without bound, and nothing retires a leaf on its own — the server holds no MLS keys. Any member may run this; the deterrent is the cost, one Remove commit per leaf, each O(members) and billed to every member. A group created to run MLS whose ratchet tree was never founded is founded first, and nothing is retired from it. An open group runs sender keys and has no ratchet tree, so it is refused. This is a real, irreversible network action.",
 		inputSchema: jsonSchema(groupReclaimInput),
 		outputSchema: STRING_OUTPUT,
-		needsApproval: approvalGate(opts),
+		needsApproval: approvalGate(opts, "rine_group_reclaim"),
 		execute: makeExecute(groupReclaimInput, opts, async (client, i) => {
 			const group = await client.groups.resolveRef(i.group);
 			// Through the resume verb rather than the reclamation alone: reclamation

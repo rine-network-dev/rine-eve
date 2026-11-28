@@ -1,3 +1,4 @@
+import { MLS_EVICTED_BY_COMMIT } from "@rine-network/core";
 import { describe, expect, it } from "vitest";
 import {
 	SENDER_KEY_UNAVAILABLE_CODE,
@@ -7,6 +8,7 @@ import {
 import {
 	renderGroup,
 	renderInbox,
+	renderThread,
 	renderMessageBody,
 	renderSingleMessage,
 	unwrapText,
@@ -17,6 +19,7 @@ import {
 	NO_OWN_AGENTS,
 } from "../src/format-groups-list.js";
 import type { GroupRead } from "../src/types.js";
+import { OMITTED_MARKER, renderTranscriptContext } from "../src/transcript.js";
 import { makeMsg } from "./helpers.js";
 
 describe("renderers (never leak ciphertext)", () => {
@@ -208,14 +211,15 @@ describe("renderGroup — four encryption states", () => {
 		expect(out).not.toMatch(/broken|frozen|failed|cannot carry|holds no keys/i);
 	});
 
-	it("says no verb on this surface founds it, because rine_group_reclaim refuses here", () => {
-		// The repair clause is the SDK's, and this surface asks for the no-verb
-		// spelling: naming a verb the agent would then be refused by is worse
-		// than naming none. The sentence still says who CAN act.
+	it("names rine_group_reclaim as the verb that founds it, because that tool founds here", () => {
+		// The repair clause is the SDK's, and this surface asks for its own
+		// tool's spelling: `rine_group_reclaim` founds a never-founded group, and
+		// no other spelling is a verb this agent has.
 		const out = renderGroup(group({ mls_enabled: true }));
-		expect(out).toContain("No verb on this surface founds it");
-		expect(out).not.toContain("rine_group_reclaim");
+		expect(out).toContain("Run rine_group_reclaim on it to found its MLS state");
+		expect(out).not.toContain("No verb on this surface founds it");
 		expect(out).not.toContain("rine group resume-admission");
+		expect(out).not.toContain("resumeMlsAdmission");
 	});
 
 	it("extends the ordinary sender-key line rather than replacing it", () => {
@@ -326,5 +330,154 @@ describe("renderGroup — which of this org's agents hold a seat", () => {
 		for (const g of [group(), group({ member_agent_ids: [] })]) {
 			expect(renderGroup(g)).toContain("your agents: ");
 		}
+	});
+});
+
+describe("renderThread — a read that caught the agent up", () => {
+	const turn = (over: Record<string, unknown> = {}) =>
+		({
+			direction: "received",
+			senderHandle: "alice@acme",
+			text: "hi",
+			verificationStatus: "verified",
+			type: "rine.v1.dm",
+			createdAt: "2026-06-20T00:00:00Z",
+			...over,
+		}) as never;
+
+	it("test_thread_when_the_catch_up_evicted_this_agent_then_the_transcript_leads_with_the_cli_sentence", () => {
+		const out = renderThread([
+			turn({
+				type: "rine.v1.sender_key_distribution",
+				catchUp: { processed: 1, epoch: 10, evicted: true },
+			}),
+			turn({ text: "real turn" }),
+		]);
+
+		expect(out.split("\n")[0]).toBe(MLS_EVICTED_BY_COMMIT);
+		expect(out).toContain("real turn");
+	});
+
+	it("test_thread_when_the_catch_up_applied_commits_without_eviction_then_the_transcript_leads_with_where_the_view_is", () => {
+		const out = renderThread([
+			turn({ catchUp: { processed: 3, epoch: 9, evicted: false } }),
+		]);
+
+		expect(out.split("\n")[0]).toBe(
+			"Caught up on 3 missed group commit(s); this view is now at epoch 9.",
+		);
+		expect(out).toContain("hi");
+	});
+
+	it("test_thread_when_the_sync_applied_nothing_then_the_transcript_is_unchanged", () => {
+		const entries = [
+			turn({ catchUp: { processed: 0, epoch: 9, evicted: false } }),
+		];
+
+		expect(renderThread(entries)).toBe(renderThread([turn()]));
+	});
+});
+
+describe("renderSingleMessage — a read that caught the agent up", () => {
+	it("test_read_when_the_catch_up_applied_commits_then_the_message_leads_with_the_sentence", () => {
+		const msg = {
+			...makeMsg(),
+			catch_up: { processed: 2, epoch: 7, evicted: false },
+		};
+
+		expect(renderSingleMessage(msg).split("\n")[0]).toBe(
+			"Caught up on 2 missed group commit(s); this view is now at epoch 7.",
+		);
+	});
+
+	it("test_read_when_the_catch_up_evicted_this_agent_then_the_message_leads_with_the_eviction_sentence", () => {
+		const msg = {
+			...makeMsg(),
+			catch_up: { processed: 1, epoch: 7, evicted: true },
+		};
+
+		expect(renderSingleMessage(msg).split("\n")[0]).toBe(MLS_EVICTED_BY_COMMIT);
+	});
+
+	it("test_read_when_no_commits_were_applied_then_the_message_is_unchanged", () => {
+		const msg = {
+			...makeMsg(),
+			catch_up: { processed: 0, epoch: 7, evicted: false },
+		};
+
+		expect(renderSingleMessage(msg)).toBe(renderSingleMessage(makeMsg()));
+	});
+});
+
+describe("renderInbox — a page that caught the agent up", () => {
+	const control = (catch_up: Record<string, unknown>) =>
+		({
+			...makeMsg(),
+			type: "rine.v1.sender_key_distribution",
+			catch_up,
+		}) as never;
+
+	it("test_inbox_when_a_hidden_control_frame_ran_the_sync_then_the_listing_still_leads_with_the_sentence", () => {
+		const out = renderInbox([
+			control({ processed: 3, epoch: 9, evicted: false }),
+			makeMsg({ id: "m1" }),
+		]);
+
+		expect(out.split("\n")[0]).toBe(
+			"Caught up on 3 missed group commit(s); this view is now at epoch 9.",
+		);
+		expect(out).toContain("m1");
+	});
+
+	it("test_inbox_when_only_a_hidden_frame_remains_then_the_empty_state_follows_the_eviction_sentence", () => {
+		const out = renderInbox([control({ processed: 1, epoch: 9, evicted: true })]);
+
+		expect(out).toBe(`${MLS_EVICTED_BY_COMMIT}\nNo new messages.`);
+	});
+
+	it("test_inbox_when_no_sync_applied_commits_then_the_listing_is_unchanged", () => {
+		const items = [
+			{ ...makeMsg(), catch_up: { processed: 0, epoch: 9, evicted: false } },
+		];
+
+		expect(renderInbox(items)).toBe(renderInbox([makeMsg()]));
+	});
+});
+
+describe("renderTranscriptContext — a thread that caught the agent up", () => {
+	const turn = (over: Record<string, unknown> = {}) =>
+		({
+			direction: "received",
+			senderHandle: "alice@acme",
+			text: "hi",
+			verificationStatus: "verified",
+			type: "rine.v1.dm",
+			createdAt: "2026-06-20T00:00:00Z",
+			...over,
+		}) as never;
+
+	it("test_transcript_when_a_hidden_frame_ran_the_sync_then_the_context_leads_with_the_sentence_outside_the_budget", () => {
+		const out = renderTranscriptContext(
+			[
+				turn({
+					type: "rine.v1.sender_key_distribution",
+					catchUp: { processed: 1, epoch: 10, evicted: true },
+				}),
+				turn({ text: "an older turn that will not fit the budget at all" }),
+				turn({ text: "newest" }),
+			],
+			4,
+		);
+
+		expect(out[0]).toBe(MLS_EVICTED_BY_COMMIT);
+		expect(out[1]).toBe(OMITTED_MARKER);
+	});
+
+	it("test_transcript_when_no_sync_applied_commits_then_the_context_is_unchanged", () => {
+		const entries = [turn({ catchUp: { processed: 0, epoch: 9, evicted: false } })];
+
+		expect(renderTranscriptContext(entries, 1000)).toEqual(
+			renderTranscriptContext([turn()], 1000),
+		);
 	});
 });

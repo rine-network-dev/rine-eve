@@ -44,6 +44,10 @@ export {
 // Skill (markdown + defineSkill form)
 export {
 	rineSkill,
+	rineGroupsSkill,
+	RINE_GROUPS_SKILL_BODY,
+	RINE_GROUPS_SKILL_FILE,
+	RINE_GROUPS_SKILL_DESCRIPTION,
 	RINE_SKILL_BODY,
 	RINE_SKILL_FILE,
 	RINE_SKILL_DESCRIPTION,
