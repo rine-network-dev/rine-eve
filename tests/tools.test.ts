@@ -329,8 +329,8 @@ describe("rine tools (env identity via injected client)", () => {
 		},
 	);
 
-	it("RINE_TOOLS has 25 tools incl. the admission verbs (registry/factory in sync)", () => {
-		expect(RINE_TOOLS).toHaveLength(25);
+	it("RINE_TOOLS has 27 tools incl. the admission verbs (registry/factory in sync)", () => {
+		expect(RINE_TOOLS).toHaveLength(27);
 		const names = RINE_TOOLS.map((t) => t.name);
 		expect(names).toContain("rine_thread");
 		expect(names).toContain("rine_pay");
@@ -357,6 +357,7 @@ describe("rine tools (env identity via injected client)", () => {
 		expect(byDomain("discovery")).toHaveLength(4);
 		expect(byDomain("groups")).toHaveLength(13);
 		expect(byDomain("payments")).toHaveLength(2);
+		expect(byDomain("files")).toEqual(["rine_attachment_save", "rine_files_usage"]);
 		expect(byDomain("discovery")).toContain("rine_discover_groups");
 		expect(byDomain("discovery")).toContain("rine_whoami");
 		expect(byDomain("groups")).toContain("rine_groups");

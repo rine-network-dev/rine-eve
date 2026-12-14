@@ -7,6 +7,7 @@ import {
 	processInbound,
 } from "../src/channel.js";
 import { signRineBody } from "../src/hmac.js";
+import type { InboundContent } from "../src/inbound-files.js";
 import { decodeReplyToken } from "../src/inbound.js";
 import { fakeClient, makeMsg } from "./helpers.js";
 
@@ -31,7 +32,7 @@ async function inboundOf(type: string, groupHandle: string | null = null) {
 	const { client, replies, sends } = fakeClient({
 		read: async () => makeMsg({ type, group_handle: groupHandle }),
 	});
-	const calls: { message: string; token: string }[] = [];
+	const calls: { message: InboundContent; token: string }[] = [];
 	const deps: InboundDeps = {
 		raw,
 		signature: signRineBody(raw, SECRET),

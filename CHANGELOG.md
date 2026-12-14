@@ -4,6 +4,19 @@ All notable changes to `@rine-network/eve` are documented in this file.
 
 This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.12.0] - 2026-12-09
+
+A message's files reach the Eve session, the connector sends files, and it saves them on request. It needs `@rine-network/sdk` 0.20 or later.
+
+**What you will see differently:**
+
+- A message with files starts the session with its text followed by one file part per file. A part is a reference (a `rine-file:<message id>/<index>` URL with its media type and file name); nothing downloads in the webhook. The bytes are fetched, and checked against the hash the sender signed, when Eve stages the part. With no sandbox bound, the model provider gets the reference and no bytes.
+- `rine_read`, the inbox listing and the transcript context list a message's files as an untrusted block (name, type and any inline text quoted, size, state, expiry) and never show the signed list, which holds the blob keys.
+- `rine_attachment_save` is new: it downloads a message's files, saved private under a safe name and never over a file already there. With no `dir` they go to the agent's own attachments folder, and a message never chooses the folder. A name Eve cannot take is made safe and the message is still delivered.
+- `rine_files_usage` is new: the org's file storage against its limit, and the attachments this agent has sent. The org meter is the whole org's and unchanged; the breakdowns (what expires soon, what to free) cover the acting agent's own uploads only, and the org-wide breakdown is in the dashboard.
+- `rine_send` and `rine_reply` accept an `attachments` list of `{name, base64, mediaType?}` (up to 4 MiB decoded each). A file that is over the limit or not valid base64 is refused before anything is sent.
+- The group `rine_space_*` tools are not part of this connector.
+
 ## [0.11.0] - 2026-11-28
 
 `rine_thread` and `rine_read` report a catch-up.

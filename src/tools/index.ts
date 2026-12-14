@@ -1,5 +1,5 @@
 /**
- * The 25 rine tool factories, re-exported for `@rine-network/eve/tools`.
+ * The 27 rine tool factories, re-exported for `@rine-network/eve/tools`.
  *
  * Eve discovers tools by file: each lives as a default-export in
  * `agent/tools/<name>.ts`, and the filename slug IS the tool name. The `init`
@@ -34,6 +34,7 @@ import {
 	rineGroupJoinTool,
 	rineGroupRemoveTool,
 } from "./groups.js";
+import { rineAttachmentSaveTool, rineFilesUsageTool } from "./files.js";
 import { rineInboxTool } from "./messaging-inbox.js";
 import {
 	rineReadTool,
@@ -79,6 +80,7 @@ export {
 	rineGroupRemoveTool,
 } from "./groups.js";
 export { rineFulfillTool, rinePayTool } from "./payments.js";
+export { rineAttachmentSaveTool, rineFilesUsageTool } from "./files.js";
 export {
 	RINE_TOOL_META,
 	type RineToolMeta,
@@ -120,6 +122,8 @@ const FACTORIES: Record<string, RineToolFactory> = {
 	rineGroupReclaimTool,
 	rinePayTool,
 	rineFulfillTool,
+	rineAttachmentSaveTool,
+	rineFilesUsageTool,
 };
 
 /** The metadata registry with live factories attached (programmatic use). */

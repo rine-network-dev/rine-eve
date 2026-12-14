@@ -17,6 +17,7 @@ import { processInbound } from "./channel-core.js";
 import type { ChannelSend } from "./channel-core.js";
 import { processCompletion, processFailure } from "./channel-outbound.js";
 import { actingAgent, getRineClient } from "./client.js";
+import { createFetchFile } from "./inbound-files.js";
 
 export { processInbound, senderContextLine } from "./channel-core.js";
 export { processCompletion, processFailure } from "./channel-outbound.js";
@@ -112,6 +113,7 @@ export function rineChannel(opts: RineChannelOptions = {}) {
 		});
 
 	return defineChannel({
+		fetchFile: createFetchFile(client),
 		routes: [
 			POST(path, async (req, { send }) =>
 				processInbound({

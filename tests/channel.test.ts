@@ -7,6 +7,7 @@ import {
 } from "../src/channel.js";
 import { decodeReplyToken, encodeReplyToken } from "../src/inbound.js";
 import { signRineBody } from "../src/hmac.js";
+import type { InboundContent } from "../src/inbound-files.js";
 import { fakeClient, makeMsg } from "./helpers.js";
 
 const SECRET = "whsec";
@@ -25,7 +26,7 @@ const serverBody = (id = MSG_ID) =>
 
 interface SendRec {
 	calls: {
-		input: { message: string; context?: string[] };
+		input: { message: InboundContent; context?: string[] };
 		opts: { continuationToken: string };
 	}[];
 	send: InboundDeps["send"];

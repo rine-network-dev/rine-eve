@@ -67,7 +67,7 @@ export function resolveToolSelection(value: string | undefined): RineToolMeta[] 
 	for (const tok of tokens) {
 		if (!matchedDomains.has(tok as RineToolMeta["domain"]) && !matchedNames.has(tok)) {
 			throw new Error(
-				`unknown tool/domain '${tok}' (valid: all, none, messaging, discovery, groups, or a rine_* tool name)`,
+				`unknown tool/domain '${tok}' (valid: all, none, messaging, discovery, groups, payments, files, or a rine_* tool name)`,
 			);
 		}
 	}

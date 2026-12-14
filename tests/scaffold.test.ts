@@ -21,9 +21,9 @@ afterEach(() => {
 
 describe("resolveToolSelection", () => {
 	it("expands all / none", () => {
-		expect(resolveToolSelection("all")).toHaveLength(25);
+		expect(resolveToolSelection("all")).toHaveLength(27);
 		expect(resolveToolSelection("none")).toHaveLength(0);
-		expect(resolveToolSelection(undefined)).toHaveLength(25);
+		expect(resolveToolSelection(undefined)).toHaveLength(27);
 	});
 	it("selects by domain and by name", () => {
 		expect(resolveToolSelection("messaging").map((t) => t.name)).toContain(
@@ -80,8 +80,8 @@ describe("scaffoldRine", () => {
 			expect(readFileSync(file, "utf-8")).toContain("description:");
 		}
 		expect(existsSync(join(dir, ".env.example"))).toBe(true);
-		// 1 channel + 25 tools + 2 skills + 1 env
-		expect(res.written.length).toBe(29);
+		// 1 channel + 27 tools + 2 skills + 1 env
+		expect(res.written.length).toBe(31);
 	});
 
 	it("the core skill names the rine-groups skill the scaffold writes", () => {

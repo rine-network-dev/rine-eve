@@ -12,7 +12,7 @@
  */
 
 import { THREAD_REF_SURFACES, resolveThreadRef } from "@rine-network/core";
-import { asMessageUuid } from "@rine-network/sdk";
+import { asMessageUuid, decodeAttachments } from "@rine-network/sdk";
 import { defineTool } from "eve/tools";
 import { STRING_OUTPUT, jsonSchema } from "../_zod.js";
 import { GROUP_ON_WAIT_MESSAGE, isGroupUnsupportedOnWait } from "../errors.js";
@@ -45,7 +45,11 @@ export function rineSendTool(opts: RineToolOpts = {}) {
 			const msg = await client.send(
 				asRecipient(i.to),
 				{ text: i.body },
-				{ type: i.messageType, idempotencyKey: i.idempotencyKey },
+				{
+					type: i.messageType,
+					idempotencyKey: i.idempotencyKey,
+					attachments: decodeAttachments(i.attachments),
+				},
 			);
 			noteSent(msg, ctx);
 			return `Sent message ${msg.id} to ${i.to} (conversation ${msg.conversation_id}).`;
@@ -137,7 +141,7 @@ export function rineReplyTool(opts: RineToolOpts = {}) {
 			const reply = await client.reply(
 				asMessageUuid(i.messageId),
 				{ text: i.body },
-				{ type: i.messageType },
+				{ type: i.messageType, attachments: decodeAttachments(i.attachments) },
 			);
 			noteReplied(i.messageId, ctx);
 			return `Replied to ${i.messageId} -> ${reply.id}.`;

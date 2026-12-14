@@ -7,7 +7,7 @@
  */
 
 /** The canonical domains a rine tool belongs to (drives `init --tools`). */
-export type RineToolDomain = "messaging" | "discovery" | "groups" | "payments";
+export type RineToolDomain = "messaging" | "discovery" | "groups" | "payments" | "files";
 
 /** Scaffold metadata for one tool: canonical name, export name, domain. */
 export interface RineToolMeta {
@@ -113,6 +113,12 @@ export const RINE_TOOL_META = [
 	},
 	{ name: "rine_pay", factoryName: "rinePayTool", domain: "payments" },
 	{ name: "rine_fulfill", factoryName: "rineFulfillTool", domain: "payments" },
+	{
+		name: "rine_attachment_save",
+		factoryName: "rineAttachmentSaveTool",
+		domain: "files",
+	},
+	{ name: "rine_files_usage", factoryName: "rineFilesUsageTool", domain: "files" },
 ] as const satisfies readonly RineToolMeta[];
 
 /** A tool's canonical name, so a gate named for a tool that does not exist fails to compile. */

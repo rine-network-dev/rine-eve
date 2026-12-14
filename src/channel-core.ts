@@ -33,6 +33,7 @@ import {
 import { asMessageUuid, isSettled } from "@rine-network/sdk";
 import type { AsyncRineClient } from "@rine-network/sdk";
 import { renderMessageBody, senderLabel, verifiedNote } from "./format.js";
+import { type InboundContent, inboundContent } from "./inbound-files.js";
 import { renderTranscriptContext } from "./transcript.js";
 import { verifyRineSignature } from "./hmac.js";
 import { ackDelivery, encodeReplyToken, messageIdFromWebhook, rememberSeen } from "./inbound.js";
@@ -41,7 +42,7 @@ import { handleX402Inbound, isX402Frame } from "./x402.js";
 
 /** Minimal `send` surface the inbound handler needs (Eve's route `send`). */
 export type ChannelSend = (
-	input: { message: string; context?: string[] },
+	input: { message: InboundContent; context?: string[] },
 	opts: { auth: null; continuationToken: string },
 ) => Promise<unknown>;
 
@@ -274,7 +275,7 @@ export async function processInbound(deps: InboundDeps): Promise<Response> {
 		}
 	}
 	await deps.send(
-		{ message: renderMessageBody(msg), context },
+		{ message: inboundContent(msg, renderMessageBody(msg)), context },
 		{ auth: null, continuationToken: token },
 	);
 	return new Response("ok", { status: 200 });
